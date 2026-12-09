@@ -14,7 +14,10 @@ internal class LearningDictionary private constructor(
     private val chinese: Map<String, List<DictionaryWord>>
 ) {
     fun lookup(word: String, zh: Boolean): List<DictionaryWord> =
-        if (zh) chinese[word].orEmpty() else english[word.lowercase(Locale.ROOT)].orEmpty()
+        if (zh) chinese[word].orEmpty() else english[word.trim().lowercase(Locale.ROOT)].orEmpty()
+            .distinctBy { it.hanzi to it.pinyin }
+            .sortedWith(compareBy<DictionaryWord> { if (it.english.equals(word, true)) 0 else if (it.english.length <= word.length + 12) 1 else 2 }.thenBy { it.english.length }.thenBy { it.hanzi.length })
+            .take(30)
 
     companion object {
         private val mutex = Mutex()
@@ -55,8 +58,20 @@ internal class LearningDictionary private constructor(
                                     if (gloss.isEmpty() || gloss.startsWith("CL:")) return@forEach
                                     val entry = DictionaryWord(gloss, hanzi, py)
                                     zh.getOrPut(hanzi) { ArrayList() }.add(entry)
-                                    val key = gloss.removePrefix("to ").lowercase(Locale.ROOT)
-                                    en.getOrPut(key) { ArrayList() }.add(entry)
+                                    val normalized = gloss.lowercase(Locale.ROOT)
+                                        .replace(Regex("""\([^()]*\)"""), " ")
+                                        .replace(Regex("""\s+"""), " ").trim()
+                                    val keys = linkedSetOf(normalized.removePrefix("to ").trim())
+                                    normalized.split(',', ';').forEach { part ->
+                                        val clean = part.trim().removePrefix("to ").trim()
+                                        if (clean.isNotEmpty()) keys.add(clean)
+                                    }
+                                    Regex("""[a-z]+(?:['-][a-z]+)*""").findAll(normalized).forEach { token ->
+                                        if (token.value.length >= 3 && token.value !in setOf("the", "and", "for", "with", "from", "that", "one", "not", "used", "also", "see")) keys.add(token.value)
+                                    }
+                                    keys.filter { it.isNotBlank() }.forEach { key ->
+                                        en.getOrPut(key) { ArrayList() }.add(entry)
+                                    }
                                 }
                             }
                         }
