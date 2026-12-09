@@ -11,11 +11,18 @@ internal data class DictionaryWord(val english: String, val hanzi: String, val p
 
 internal class LearningDictionary private constructor(
     private val english: Map<String, List<DictionaryWord>>,
-    private val chinese: Map<String, List<DictionaryWord>>
+    private val chinese: Map<String, List<DictionaryWord>>,
+    private val frequencies: Map<String, Double>
 ) {
     fun lookup(word: String, zh: Boolean): List<DictionaryWord> =
         if (zh) chinese[word].orEmpty() else english[word.trim().lowercase(Locale.ROOT)].orEmpty()
-            .sortedWith(compareBy<DictionaryWord> { if (preferred[word.trim().lowercase(Locale.ROOT)] == it.hanzi) -1 else matchRank(it.english, word) }
+            .sortedWith(compareBy<DictionaryWord> {
+                val rank = matchRank(it.english, word)
+                val frequency = frequencies[it.hanzi] ?: 0.0
+                val penalty = when (rank) { 0, 1 -> 0.0; 2 -> 5.0; 3 -> 8.0; else -> 15.0 }
+                penalty - frequency.coerceIn(0.0, 9.0) -
+                    (if (preferred[word.trim().lowercase(Locale.ROOT)] == it.hanzi) 12.0 else 0.0)
+            }
                 .thenBy { if (it.hanzi.length == 2) 0 else 1 }
                 .thenBy { it.english.length }.thenBy { it.hanzi.length })
             .distinctBy { it.hanzi to it.pinyin }
@@ -99,7 +106,20 @@ internal class LearningDictionary private constructor(
                         }
                     }
                     android.util.Log.i("LearningDictionary", "Loaded ${en.size} English keys, ${zh.size} Chinese keys; university=${en["university"]?.size ?: 0}")
-                    LearningDictionary(en, zh).also { cached = it }
+                    val frequencies = HashMap<String, Double>()
+                    try {
+                        context.assets.open("learning/zh_frequency.tsv").bufferedReader(Charsets.UTF_8).useLines { lines ->
+                            lines.forEach { line ->
+                                val parts = line.split('\t')
+                                val score = parts.getOrNull(1)?.toDoubleOrNull()
+                                if (score != null && score.isFinite() && parts[0].isNotBlank()) frequencies[parts[0]] = score
+                            }
+                        }
+                    } catch (e: java.io.IOException) {
+                        android.util.Log.w("LearningDictionary", "Frequency asset unavailable; using dictionary ranking", e)
+                    }
+                    android.util.Log.i("LearningDictionary", "Loaded ${frequencies.size} Mandarin frequency scores")
+                    LearningDictionary(en, zh, frequencies).also { cached = it }
                 } catch (e: java.io.IOException) {
                     android.util.Log.w("LearningDictionary", "Dictionary asset unavailable", e)
                     null
