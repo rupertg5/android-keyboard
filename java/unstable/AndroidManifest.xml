@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application android:label="@string/keyboard_lab_name" android:icon="@drawable/keyboard_lab_icon" android:roundIcon="@drawable/keyboard_lab_icon" tools:replace="android:label,android:icon,android:roundIcon">
+        <activity android:name=".TranslationBenchmarkActivity" android:exported="true" android:label="Translation Benchmark"/>
         <service android:name=".LatinIME" android:label="@string/keyboard_lab_name" tools:replace="android:label"/>
         <activity android:name=".uix.settings.SettingsActivity" android:icon="@drawable/keyboard_lab_icon" android:roundIcon="@drawable/keyboard_lab_icon" tools:replace="android:icon,android:roundIcon"/>
         <service android:name="org.futo.inputmethod.updates.UpdateCheckingService" android:label="@string/autoupdater_service_title" android:permission="android.permission.BIND_JOB_SERVICE"/>
