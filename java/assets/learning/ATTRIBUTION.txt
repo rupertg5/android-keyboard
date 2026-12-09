@@ -1,0 +1,4 @@
+CC-CEDICT, published by MDBG and maintained by CC-CEDICT contributors. Based on CEDICT by Paul Andrew Denisowski (1997, 1998).
+Dictionary data: Creative Commons Attribution-ShareAlike 4.0 International, https://creativecommons.org/licenses/by-sa/4.0/
+Source: https://www.mdbg.net/chinese/dictionary?page=cc-cedict
+Place the unmodified version 1 gzip export at java/assets/learning/cedict.txt.gz. Runtime indexes and tone-mark conversion are derived from this data.
