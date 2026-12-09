@@ -28,6 +28,22 @@ internal class LearningDictionary private constructor(
             .distinctBy { it.hanzi to it.pinyin }
             .take(30)
 
+    fun sentencePinyin(text: String): String {
+        val result = mutableListOf<String>()
+        var i = 0
+        while (i < text.length) {
+            val length = (minOf(8, text.length - i) downTo 1).firstOrNull { chinese.containsKey(text.substring(i, i + it)) }
+            if (length != null) {
+                result.add(chinese[text.substring(i, i + length)]!!.first().pinyin)
+                i += length
+            } else {
+                result.add(text[i].toString())
+                i++
+            }
+        }
+        return result.joinToString(" ")
+    }
+
     companion object {
         private val qualifier = Regex("""\([^()]*\)""")
         private val whitespace = Regex("""\s+""")
