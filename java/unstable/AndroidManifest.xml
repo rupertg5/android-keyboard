@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
-    <application android:label="Keyboard Lab" android:icon="@drawable/keyboard_lab_icon" android:roundIcon="@drawable/keyboard_lab_icon" tools:replace="android:label,android:icon,android:roundIcon">
-        <service android:name=".LatinIME" android:label="Keyboard Lab" tools:replace="android:label"/>
+    <application android:label="@string/keyboard_lab_name" android:icon="@drawable/keyboard_lab_icon" android:roundIcon="@drawable/keyboard_lab_icon" tools:replace="android:label,android:icon,android:roundIcon">
+        <service android:name=".LatinIME" android:label="@string/keyboard_lab_name" tools:replace="android:label"/>
         <activity android:name=".uix.settings.SettingsActivity" android:icon="@drawable/keyboard_lab_icon" android:roundIcon="@drawable/keyboard_lab_icon" tools:replace="android:icon,android:roundIcon"/>
         <service android:name="org.futo.inputmethod.updates.UpdateCheckingService" android:label="@string/autoupdater_service_title" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <receiver android:name="org.futo.inputmethod.updates.InstallReceiver"/>
