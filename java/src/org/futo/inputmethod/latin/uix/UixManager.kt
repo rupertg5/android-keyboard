@@ -1292,6 +1292,15 @@ class UixManager(private val latinIME: LatinIME) {
                                 && (quickClipState.value == null || inlineStuffHiddenByTyping.value)
                                 && currentNotice.value == null
                                 && (inlineSuggestions.value.isEmpty() || inlineStuffHiddenByTyping.value)
+                    if (currWindowActionWindow.value == null &&
+                        !mainKeyboardHidden.value && shouldShowSuggestionStrip.value &&
+                        currentNotice.value == null &&
+                        (inlineSuggestions.value.isEmpty() || inlineStuffHiddenByTyping.value)) {
+                        MandarinLearningPanel(
+                            suggestedWords.value,
+                            RichInputMethodManager.getInstance().currentSubtypeLocales.firstOrNull()?.language ?: ""
+                        )
+                    }
                     when {
                         currWindowActionWindow.value != null -> ActionViewWithHeader(
                             currWindowActionWindow.value!!,
