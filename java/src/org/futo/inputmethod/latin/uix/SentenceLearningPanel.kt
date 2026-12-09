@@ -37,6 +37,7 @@ internal fun SentenceLearningPanel(context: Context, editor: EditorInfo?, sessio
     var request by remember(session) { mutableIntStateOf(0) }
     var source by remember(session, language) { mutableStateOf("") }
     var result by remember(session, language) { mutableStateOf("") }
+    var copyable by remember(session, language) { mutableStateOf(false) }
     var segments by remember(session, language) { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     val prefs = remember(context) { context.getSharedPreferences("keyboard_lab_learning", 0) }
     var showOriginal by remember { mutableStateOf(prefs.getBoolean("sentence_original", true)) }
@@ -64,7 +65,7 @@ internal fun SentenceLearningPanel(context: Context, editor: EditorInfo?, sessio
             while (true) {
                 val now = android.os.SystemClock.elapsedRealtime()
                 val text = latestRead().takeLast(500).substringAfterLast('\n').trim()
-                if (text != pending) { pending = text; changedAt = now; source = text; result = ""; segments = emptyList() }
+                if (text != pending) { pending = text; changedAt = now; source = text; result = ""; copyable = false; segments = emptyList() }
                 if (text.isNotBlank() && (manual || (mode != 0 && !power.isPowerSaveMode && text != previous && now - changedAt >= (if (mode == 1) 1000L else 300L) && now - lastRun >= 1000L))) {
                     manual = false
                     handledRequest = request
@@ -76,10 +77,11 @@ internal fun SentenceLearningPanel(context: Context, editor: EditorInfo?, sessio
                         val dictionary = LearningDictionary.load(context.applicationContext)
                         if (latestRead().takeLast(500).substringAfterLast('\n').trim() == text) {
                             result = translated
+                            copyable = translated.isNotBlank()
                             segments = dictionary?.sentenceSegments(if (language == "zh") text else translated).orEmpty()
                         }
                     } catch (e: CancellationException) { throw e }
-                    catch (e: Exception) { result = "Translation unavailable: " + (e.message ?: "model error") }
+                    catch (e: Exception) { copyable = false; result = "Translation unavailable: " + (e.message ?: "model error") }
                 }
                 delay(if (mode == 2) 150L else 300L)
             }
@@ -87,6 +89,8 @@ internal fun SentenceLearningPanel(context: Context, editor: EditorInfo?, sessio
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
         if (showOriginal) Text(source, color = color, fontSize = 12.sp, maxLines = 2)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
         if (language == "zh" || segments.isEmpty()) Text(result, color = color, fontSize = 19.sp, maxLines = 3)
         if (segments.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
@@ -97,6 +101,14 @@ internal fun SentenceLearningPanel(context: Context, editor: EditorInfo?, sessio
                     }
                 }
             }
+        }
+        }
+        TextButton(enabled = copyable, onClick = {
+            if (copyable && latestRead().takeLast(500).substringAfterLast('\n').trim() == source) {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Translation", result))
+            }
+        }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Copy", color = color, fontSize = 12.sp) }
         }
     }
 }
