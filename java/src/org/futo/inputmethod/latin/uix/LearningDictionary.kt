@@ -15,11 +15,33 @@ internal class LearningDictionary private constructor(
 ) {
     fun lookup(word: String, zh: Boolean): List<DictionaryWord> =
         if (zh) chinese[word].orEmpty() else english[word.trim().lowercase(Locale.ROOT)].orEmpty()
+            .sortedWith(compareBy<DictionaryWord> { if (preferred[word.trim().lowercase(Locale.ROOT)] == it.hanzi) -1 else matchRank(it.english, word) }
+                .thenBy { if (it.hanzi.length == 2) 0 else 1 }
+                .thenBy { it.english.length }.thenBy { it.hanzi.length })
             .distinctBy { it.hanzi to it.pinyin }
-            .sortedWith(compareBy<DictionaryWord> { if (it.english.equals(word, true)) 0 else if (it.english.length <= word.length + 12) 1 else 2 }.thenBy { it.english.length }.thenBy { it.hanzi.length })
             .take(30)
 
     companion object {
+        private val qualifier = Regex("""\([^()]*\)""")
+        private val whitespace = Regex("""\s+""")
+        private val preferred = mapOf(
+            "university" to "大学", "environment" to "环境",
+            "research" to "研究", "beautiful" to "美丽",
+            "design" to "设计", "geography" to "地理"
+        )
+        private fun matchRank(gloss: String, word: String): Int {
+            val key = word.trim().lowercase(Locale.ROOT)
+            val raw = gloss.lowercase(Locale.ROOT).trim()
+            val normalized = raw.replace(qualifier, " ").replace(whitespace, " ").trim()
+            val parts = normalized.split(',', ';').map { it.trim().removePrefix("to ").trim() }
+            return when {
+                raw.startsWith("surname ") || raw.startsWith("variant of ") || raw.startsWith("abbr.") -> 5
+                raw == key || raw == "to " + key -> 0
+                key in parts -> 1
+                normalized.startsWith(key + " ") -> 2
+                else -> 3
+            }
+        }
         private val mutex = Mutex()
         private var cached: LearningDictionary? = null
         private val linePattern = Regex("""^\S+\s+(\S+)\s+\[([^]]+)]\s+/(.*)/$""")
@@ -59,8 +81,8 @@ internal class LearningDictionary private constructor(
                                     val entry = DictionaryWord(gloss, hanzi, py)
                                     zh.getOrPut(hanzi) { ArrayList() }.add(entry)
                                     val normalized = gloss.lowercase(Locale.ROOT)
-                                        .replace(Regex("""\([^()]*\)"""), " ")
-                                        .replace(Regex("""\s+"""), " ").trim()
+                                        .replace(qualifier, " ")
+                                        .replace(whitespace, " ").trim()
                                     val keys = linkedSetOf(normalized.removePrefix("to ").trim())
                                     normalized.split(',', ';').forEach { part ->
                                         val clean = part.trim().removePrefix("to ").trim()
