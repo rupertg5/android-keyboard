@@ -6,7 +6,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.Locale
-import java.util.zip.GZIPInputStream
 
 internal data class DictionaryWord(val english: String, val hanzi: String, val pinyin: String)
 
@@ -45,8 +44,8 @@ internal class LearningDictionary private constructor(
                     android.util.Log.i("LearningDictionary", "Loading dictionary asset")
                     val en = HashMap<String, MutableList<DictionaryWord>>()
                     val zh = HashMap<String, MutableList<DictionaryWord>>()
-                    context.assets.open("learning/cedict.txt.gz").use { asset ->
-                        GZIPInputStream(asset).bufferedReader(Charsets.UTF_8).useLines { lines ->
+                    context.assets.open("learning/cedict.txt").use { asset ->
+                        asset.bufferedReader(Charsets.UTF_8).useLines { lines ->
                             lines.forEach { line ->
                                 val match = linePattern.matchEntire(line) ?: return@forEach
                                 val (hanzi, reading, definitions) = match.destructured
