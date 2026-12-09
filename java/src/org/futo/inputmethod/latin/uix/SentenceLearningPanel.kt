@@ -20,12 +20,15 @@ interface SentenceTranslator : AutoCloseable {
 
 @Composable
 internal fun SentenceLearningPanel(context: Context, editor: EditorInfo?, session: Int, language: String, readText: () -> String) {
-    val type = editor?.inputType ?: return
+    val type = editor?.inputType ?: 0
     if (type and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT ||
-        type and InputType.TYPE_MASK_VARIATION !in listOf(InputType.TYPE_TEXT_VARIATION_NORMAL, InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE, InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE) ||
-        editor.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0 ||
-        language !in listOf("en", "zh")) return
-    val factory = remember { runCatching { Class.forName("org.futo.inputmethod.latin.ExperimentalSentenceTranslator").getConstructor(Boolean::class.javaPrimitiveType!!) }.getOrNull() } ?: return
+        type and InputType.TYPE_MASK_VARIATION !in listOf(InputType.TYPE_TEXT_VARIATION_NORMAL, InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE, InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE, InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT) ||
+        (editor?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0 ||
+        language !in listOf("en", "zh")) {
+        LaunchedEffect(session, type, language) { android.util.Log.i("SentenceLearning", "Panel excluded: inputType=0x" + type.toString(16) + ", imeOptions=0x" + (editor?.imeOptions ?: 0).toString(16) + ", language=" + language) }
+        return
+    }
+    val factory = remember { runCatching { Class.forName("org.futo.inputmethod.latin.ExperimentalSentenceTranslator").getConstructor(Boolean::class.javaPrimitiveType!!) }.onFailure { android.util.Log.w("SentenceLearning", "Translator adapter unavailable", it) }.getOrNull() } ?: return
     var expanded by remember(session) { mutableStateOf(false) }
     var mode by remember { mutableIntStateOf(1) }
     var request by remember(session) { mutableIntStateOf(0) }
