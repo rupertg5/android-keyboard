@@ -1296,6 +1296,14 @@ class UixManager(private val latinIME: LatinIME) {
                         !mainKeyboardHidden.value && shouldShowSuggestionStrip.value &&
                         currentNotice.value == null &&
                         (inlineSuggestions.value.isEmpty() || inlineStuffHiddenByTyping.value)) {
+                        if (!latinIME.isInputConnectionOverridden) {
+                            SentenceLearningPanel(latinIME, editorInfo, learningSession.intValue,
+                                RichInputMethodManager.getInstance().currentSubtypeLocales.firstOrNull()?.language ?: "") {
+                                if (latinIME.isInputViewShown && !latinIME.isInputConnectionOverridden)
+                                    latinIME.currentInputConnection?.getTextBeforeCursor(500, 0)?.toString().orEmpty()
+                                else ""
+                            }
+                        }
                         MandarinLearningPanel(
                             suggestedWords.value,
                             RichInputMethodManager.getInstance().currentSubtypeLocales.firstOrNull()?.language ?: ""
@@ -1581,6 +1589,7 @@ class UixManager(private val latinIME: LatinIME) {
         }
     }
 
+    private val learningSession = mutableIntStateOf(0)
     var editorInfo: EditorInfo? = null
 
 
@@ -1631,6 +1640,7 @@ class UixManager(private val latinIME: LatinIME) {
         }
         inlineStuffHiddenByTyping.value = false
         this.editorInfo = editorInfo
+        learningSession.intValue++
 
         currTutorialMode.value = tutorialMode
         tutorialCompleted.value = false
@@ -1648,6 +1658,8 @@ class UixManager(private val latinIME: LatinIME) {
     }
 
     fun onInputFinishing() {
+        editorInfo = null
+        learningSession.intValue++
         closeActionWindow()
         languageSwitcherDialog?.dismiss()
         isShowingActionEditor.value = false
