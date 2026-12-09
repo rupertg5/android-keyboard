@@ -42,6 +42,7 @@ internal class LearningDictionary private constructor(
         suspend fun load(context: Context): LearningDictionary? = withContext(Dispatchers.IO) {
             mutex.withLock {
                 cached ?: try {
+                    android.util.Log.i("LearningDictionary", "Loading dictionary asset")
                     val en = HashMap<String, MutableList<DictionaryWord>>()
                     val zh = HashMap<String, MutableList<DictionaryWord>>()
                     context.assets.open("learning/cedict.txt.gz").use { asset ->
@@ -61,6 +62,7 @@ internal class LearningDictionary private constructor(
                             }
                         }
                     }
+                    android.util.Log.i("LearningDictionary", "Loaded ${en.size} English keys, ${zh.size} Chinese keys; university=${en["university"]?.size ?: 0}")
                     LearningDictionary(en, zh).also { cached = it }
                 } catch (e: java.io.IOException) {
                     android.util.Log.w("LearningDictionary", "Dictionary asset unavailable", e)
