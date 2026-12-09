@@ -9,6 +9,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -34,14 +37,18 @@ internal fun SentenceLearningPanel(context: Context, editor: EditorInfo?, sessio
     var request by remember(session) { mutableIntStateOf(0) }
     var source by remember(session, language) { mutableStateOf("") }
     var result by remember(session, language) { mutableStateOf("") }
-    var reading by remember(session, language) { mutableStateOf("") }
+    var segments by remember(session, language) { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    val prefs = remember(context) { context.getSharedPreferences("keyboard_lab_learning", 0) }
+    var showOriginal by remember { mutableStateOf(prefs.getBoolean("sentence_original", true)) }
+    var handledRequest by remember(session) { mutableIntStateOf(0) }
     val color = LocalKeyboardScheme.current.onSurface
     val latestRead by rememberUpdatedState(readText)
-    Row {
-        TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Sentence −" else "Sentence +", color = color) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(36.dp)) { Text(if (expanded) "Sentence −" else "Sentence +", color = color) }
         if (expanded) {
-            TextButton(onClick = { mode = (mode + 1) % 3 }) { Text(listOf("Eco", "Adaptive", "Live")[mode], color = color) }
-            TextButton(onClick = { request++ }) { Text("Translate", color = color) }
+            TextButton(onClick = { mode = (mode + 1) % 3 }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(36.dp)) { Text(listOf("Eco", "Adaptive", "Live")[mode], color = color) }
+            TextButton(onClick = { request++ }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(36.dp)) { Text("Translate", color = color) }
+            TextButton(onClick = { showOriginal = !showOriginal; prefs.edit().putBoolean("sentence_original", showOriginal).apply() }, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.height(36.dp)) { Text(if (showOriginal) "Original −" else "Original +", color = color, fontSize = 11.sp) }
         }
     }
     if (!expanded) return
@@ -51,15 +58,16 @@ internal fun SentenceLearningPanel(context: Context, editor: EditorInfo?, sessio
         var pending = ""
         var changedAt = 0L
         var lastRun = 0L
-        var manual = request > 0
+        var manual = request != handledRequest
         val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         try {
             while (true) {
                 val now = android.os.SystemClock.elapsedRealtime()
                 val text = latestRead().takeLast(500).substringAfterLast('\n').trim()
-                if (text != pending) { pending = text; changedAt = now; source = text; result = ""; reading = "" }
+                if (text != pending) { pending = text; changedAt = now; source = text; result = ""; segments = emptyList() }
                 if (text.isNotBlank() && (manual || (mode != 0 && !power.isPowerSaveMode && text != previous && now - changedAt >= (if (mode == 1) 1000L else 300L) && now - lastRun >= 1000L))) {
                     manual = false
+                    handledRequest = request
                     previous = text
                     lastRun = now
                     try {
@@ -68,7 +76,7 @@ internal fun SentenceLearningPanel(context: Context, editor: EditorInfo?, sessio
                         val dictionary = LearningDictionary.load(context.applicationContext)
                         if (latestRead().takeLast(500).substringAfterLast('\n').trim() == text) {
                             result = translated
-                            reading = dictionary?.sentencePinyin(if (language == "zh") text else translated).orEmpty()
+                            segments = dictionary?.sentenceSegments(if (language == "zh") text else translated).orEmpty()
                         }
                     } catch (e: CancellationException) { throw e }
                     catch (e: Exception) { result = "Translation unavailable: " + (e.message ?: "model error") }
@@ -78,8 +86,17 @@ internal fun SentenceLearningPanel(context: Context, editor: EditorInfo?, sessio
         } finally { engine?.close() }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-        Text(source, color = color, fontSize = 12.sp, maxLines = 2)
-        Text(result, color = color, fontSize = 17.sp, maxLines = 3)
-        Text(reading, color = color, fontSize = 12.sp, maxLines = 2)
+        if (showOriginal) Text(source, color = color, fontSize = 12.sp, maxLines = 2)
+        if (language == "zh" || segments.isEmpty()) Text(result, color = color, fontSize = 19.sp, maxLines = 3)
+        if (segments.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                segments.forEach { (hanzi, pinyin) ->
+                    Column(Modifier.padding(horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(hanzi, color = color, fontSize = 23.sp)
+                        Text(pinyin, color = color.copy(alpha = 0.8f), fontSize = 12.sp)
+                    }
+                }
+            }
+        }
     }
 }
