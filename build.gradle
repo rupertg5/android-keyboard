@@ -148,6 +148,7 @@ final def translationsWithoutEngValues = { final String path ->
 }
 
 tasks.register('updateLocales', Exec) {
+    environment 'PYTHONUTF8', '1'
     workingDir = file('tools/make-keyboard-text-py')
     commandLine = [
             System.getProperty("os.name").toLowerCase().contains("windows") ? "python" : "python3",
@@ -286,6 +287,9 @@ android {
             dimension "buildType"
             applicationIdSuffix ".unstable"
             versionNameSuffix "-unstable"
+            if (project.findProperty("devArm64Only") == "true") {
+                ndk { abiFilters "arm64-v8a" }
+            }
 
             buildConfigField "boolean", "IS_PLAYSTORE_BUILD", "false"
             buildConfigField "boolean", "UPDATE_CHECKING", "true"
