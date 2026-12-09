@@ -28,20 +28,23 @@ internal class LearningDictionary private constructor(
             .distinctBy { it.hanzi to it.pinyin }
             .take(30)
 
-    fun sentencePinyin(text: String): String {
-        val result = mutableListOf<String>()
+    fun sentencePinyin(text: String): String = sentenceSegments(text).joinToString(" ") { it.second.ifEmpty { it.first } }
+
+    fun sentenceSegments(text: String): List<Pair<String, String>> {
+        val result = mutableListOf<Pair<String, String>>()
         var i = 0
         while (i < text.length) {
             val length = (minOf(8, text.length - i) downTo 1).firstOrNull { chinese.containsKey(text.substring(i, i + it)) }
             if (length != null) {
-                result.add(chinese[text.substring(i, i + length)]!!.first().pinyin)
+                val word = text.substring(i, i + length)
+                result.add(word to chinese[word]!!.first().pinyin)
                 i += length
             } else {
-                result.add(text[i].toString())
+                result.add(text[i].toString() to "")
                 i++
             }
         }
-        return result.joinToString(" ")
+        return result
     }
 
     companion object {
